@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Food delivery</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:auto;padding:1rem;color-scheme:light dark}
+h2{border-top:2px solid #2f7d5c;padding-top:.5rem}td,th{padding:.3rem .6rem;text-align:left;border-bottom:1px solid #8886}
+.scroll{overflow-x:auto}input,select,button{font:inherit;padding:.25rem}form{margin:.5rem 0}</style>
+<h1>Food delivery</h1><p>Active database: <b>{{source}}</b></p>
+<form method="post" action="/import" style="display:inline"><button>Import random data (replaces all)</button></form>
+<form method="post" action="/migrate" style="display:inline"><button>Migrate to MongoDB</button></form>
+<form><label><b>View as</b> <select name="view" onchange="this.form.submit()">
+{% for v in views %}<option value="{{v}}" {{'selected' if v==view}}>{{v.title()}}</option>{% endfor %}</select></label></form>
+{% if msg %}<p role="status"><b>{{msg}}</b></p>{% endif %}
+
+{% if not restaurants %}<p>No data yet. Import random data to begin.</p>
+
+{% elif view == 'customer' %}
+<h2>Place order</h2>
+<form><input type="hidden" name="view" value="customer"><input type="hidden" name="customer" value="{{customer}}">
+<label>Restaurant <select name="restaurant" onchange="this.form.customer.value=document.getElementById('customer').value;this.form.submit()">
+{% for r in restaurants %}<option value="{{r.id}}" {{'selected' if r.id==restaurant}}>{{r.name}} ({{r.city}})</option>{% endfor %}</select></label></form>
+<form method="post" action="/order"><input type="hidden" name="restaurant" value="{{restaurant}}">
+<label>Customer <select name="customer" id="customer">{% for c in customers %}<option value="{{c.id}}" {{'selected' if c.id==customer}}>{{c.name}}</option>{% endfor %}</select></label>
+{% for m in menu %}<p><label><input type="number" name="qty_{{m.id}}" min="0" max="20" value="0"> {{m.name}}, € {{m.price}}{{'' if m.is_available else ' (not available)'}}</label></p>{% endfor %}
+<button>Place order</button></form>
+
+{% elif view == 'analytics' %}
+<h2>Delivery time by restaurant</h2>
+<form><input type="hidden" name="view" value="analytics"><input type="hidden" name="city" value="{{city}}">
+<label>Last <input type="number" name="days" min="1" max="3650" value="{{days}}"> days</label> <button>Show</button></form>
+<div class="scroll"><table><tr><th>Restaurant</th><th>Delivered orders</th><th>Average (min)</th><th>Slowest (min)</th></tr>
+{% for d in delivery %}<tr><td>{{d.restaurant}}</td><td>{{d.delivered_orders}}</td><td>{{d.avg_delivery_minutes}}</td><td>{{d.slowest_delivery_minutes}}</td></tr>
+{% else %}<tr><td colspan="4">No delivered orders in this period.</td></tr>{% endfor %}</table></div>
+
+<h2>Sales report by city</h2>
+<form><input type="hidden" name="view" value="analytics"><input type="hidden" name="days" value="{{days}}"><label>City <select name="city" onchange="this.form.submit()">
+{% for c in cities %}<option {{'selected' if c==city}}>{{c}}</option>{% endfor %}</select></label></form>
+<div class="scroll"><table><tr>{% for c in cols %}<th>{{c.replace('_',' ')}}</th>{% endfor %}</tr>
+{% for row in rows %}<tr>{% for c in cols %}<td>{{row[c]}}</td>{% endfor %}</tr>{% endfor %}</table></div>
+
+{% else %}
+<h2>{{view.title()}}: open orders</h2>
+<form><input type="hidden" name="view" value="{{view}}"><label>{{view.title()}} <select name="{{view}}" onchange="this.form.submit()">
+{% if view == 'restaurant' %}{% for r in restaurants %}<option value="{{r.id}}" {{'selected' if r.id==restaurant}}>{{r.name}} ({{r.city}})</option>{% endfor %}
+{% else %}{% for c in couriers %}<option value="{{c.id}}" {{'selected' if c.id==courier}}>{{c.name}}</option>{% endfor %}{% endif %}
+</select></label></form>
+{% for o in open_orders %}<form method="post" action="/status">
+<input type="hidden" name="actor" value="{{view}}-{{restaurant if view == 'restaurant' else courier}}"><input type="hidden" name="order" value="{{o.id}}">
+Order {{o.id}}, {{o.restaurant}}, {{o.customer}}: <b>{{o.status}}</b>
+<select name="status" aria-label="New status for order {{o.id}}">{% for n in o.choices %}<option>{{n}}</option>{% endfor %}</select>
+<button>Update</button></form>
+{% else %}<p>No open orders.</p>{% endfor %}
+{% endif %}
